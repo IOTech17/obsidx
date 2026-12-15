@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Supply-chain guard: only propose releases at least a week old (time for a compromised one to be pulled).
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 10
+    groups:
+      dev-tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+    ignore:
+      # Held back on purpose (see README, section QA):
+      # - eslint-plugin-obsidianmd and its dependencies support ESLint 9 only;
+      - dependency-name: eslint
+        update-types: [version-update:semver-major]
+      - dependency-name: "@eslint/js"
+        update-types: [version-update:semver-major]
+      # - typescript-eslint needs the TypeScript 6 JS API (TS 7 runs as `typescript7`).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # Supply-chain guard: only propose releases at least a week old (time for a compromised one to be pulled).
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

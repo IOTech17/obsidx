@@ -1,0 +1,91 @@
+{
+  "name": "obsidx",
+  "version": "0.1.12",
+  "description": "Bidirectional sync of an Obsidian vault with Internxt Drive (desktop and mobile).",
+  "main": "main.js",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "node node_modules/typescript7/bin/tsc -noEmit && node esbuild.config.mjs production",
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "typecheck": "node node_modules/typescript7/bin/tsc -noEmit && node node_modules/typescript7/bin/tsc -noEmit -p tsconfig.node.json",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "knip": "knip",
+    "audit": "npm audit --audit-level=moderate",
+    "security": "sh scripts/security.sh",
+    "qa": "npm run format:check && npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run knip",
+    "qa:full": "npm run qa && npm run audit && npm run security",
+    "prepare": "simple-git-hooks",
+    "poc": "tsx scripts/poc.ts",
+    "probe": "tsx scripts/probe.ts"
+  },
+  "devDependencies": {
+    "@eslint-community/eslint-plugin-eslint-comments": "^4.8.1",
+    "@eslint/js": "^9.39.5",
+    "@microsoft/eslint-plugin-sdl": "^1.1.0",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vitest/eslint-plugin": "^1.6.28",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-no-unsanitized": "^4.1.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "eslint-plugin-security": "^4.2.1",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
+    "fake-indexeddb": "6.2.8",
+    "globals": "^17.14.0",
+    "knip": "^6.49.0",
+    "lint-staged": "^17.6.3",
+    "obsidian": "^1.14.4",
+    "prettier": "^3.10.1",
+    "simple-git-hooks": "^2.14.0",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "typescript7": "npm:typescript@^7.0.2",
+    "vitest": "^5.0.3"
+  },
+  "dependencies": {
+    "@noble/hashes": "^2.4.0",
+    "@scure/bip39": "^2.4.0",
+    "node-diff3": "3.2.1"
+  },
+  "overrides": {
+    "eslint-plugin-obsidianmd": {
+      "obsidian": "$obsidian",
+      "typescript": "$typescript"
+    },
+    "moment": "^2.31.0",
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.10"
+    },
+    "eslint-plugin-n": {
+      "minimatch": "11.0.10"
+    },
+    "eslint-plugin-json-schema-validator": {
+      "minimatch": "11.0.10"
+    }
+  },
+  "simple-git-hooks": {
+    "pre-commit": "npx lint-staged --concurrent false && npm run typecheck",
+    "pre-push": "npm run qa:full"
+  },
+  "lint-staged": {
+    "*.{ts,mts,cts,js,mjs,cjs}": [
+      "eslint --fix --max-warnings 0 --no-warn-ignored",
+      "prettier --write"
+    ],
+    "*.{json,jsonc,yml,yaml}": "prettier --write",
+    "{src,test}/**/*.ts": "vitest related --run --passWithNoTests"
+  },
+  "engines": {
+    "node": ">=22.22.1"
+  }
+}

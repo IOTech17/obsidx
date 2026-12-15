@@ -1,0 +1,90 @@
+# Runs the full local QA gate (npm run qa) on Linux, and the tests on Windows and macOS, on every push to main
+# and every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qa:
+    name: QA (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          # No git hooks on CI runners.
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
+
+      - name: QA (format, lint, typecheck, tests + coverage, build, knip)
+        run: npm run qa
+
+      - name: Upload coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-node${{ matrix.node }}
+          path: coverage/
+          # coverage/ is missing when QA stops before the tests (format, lint or typecheck): that step is the failure.
+          if-no-files-found: warn
+          retention-days: 14
+
+  # Tests only on Windows and macOS: the rest of the gate (format, lint, typecheck, build, knip) does not
+  # depend on the OS, and the security tools of qa:full are Linux-only.
+  test-os:
+    name: Tests (${{ matrix.os }}, Node 24)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    steps:
+      # Windows runners default to core.autocrlf=true: keep the LF files the repository has.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          # No git hooks on CI runners.
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
+
+      # One test file at a time: the large-file tests peak at about 3.6 GB, and parallel files swapped on the
+      # macOS runner (3 vCPU, 7 GB) until tests timed out (0.1.2). That runner is also about 5x slower than a
+      # workstation, so the 5 s default test timeout is raised (explicit per-test timeouts still apply).
+      - name: Tests
+        run: npm test -- --maxWorkers=1 --testTimeout=30000

@@ -1,0 +1,101 @@
+# Security scans with tools that work on a private personal repository (no GitHub Advanced Security):
+# npm audit, OSV-Scanner, Gitleaks, Semgrep, plus dependency review on pull requests once the repo is public.
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 5 * * 1" # every Monday, 05:17 UTC: catches advisories published since the last push
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Audit the lockfile (no install needed)
+        run: npm audit --audit-level=moderate
+
+  osv-scanner:
+    name: OSV-Scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The scanner's image pinned by digest, like Semgrep: the osv-scanner-action action only points to the
+    # mutable tag, so a SHA pin of the action would not pin the scanner. Not Google's reusable workflow either:
+    # it uploads SARIF to code scanning, which needs GitHub Advanced Security on a private repo.
+    container:
+      image: ghcr.io/google/osv-scanner-action:v2.6.0@sha256:71ad04ab2f8798be47870f9b18817ad317c2f8f2f97aa6726ba10d5578bc174a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the lockfile (fails on any known vulnerability)
+        run: osv-scanner scan source --lockfile=package-lock.json
+
+  gitleaks:
+    name: Gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # checkout of the history to scan
+      pull-requests: read # on a pull request the action lists its commits through the API (403 without it)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # whole history
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
+        env:
+          # Read-only use (listing the commits of a pull request); no license needed for a personal account.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+          # Same version as scripts/security.sh: the action's default is older and ignores [[allowlists]].
+          GITLEAKS_VERSION: "8.30.1"
+          # PR comments would need `pull-requests: write`; findings are in the job summary and logs.
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+  semgrep:
+    name: Semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    container:
+      # semgrep/semgrep is the current name of returntocorp/semgrep (same image), pinned by digest.
+      image: semgrep/semgrep:1.178.0@sha256:32e459968daabe7ab86968184a29109b9564aa00392401156f9788452b42786b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan (same rulesets as npm run security)
+        run: >-
+          semgrep scan
+          --config p/typescript --config p/javascript --config p/secrets --config p/security-audit
+          --metrics=off --error --no-git-ignore
+          src scripts esbuild.config.mjs eslint.config.mjs vitest.config.ts
+
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Needs the dependency graph API, available on public repos and on private repos only with GitHub
+    # Advanced Security: skipped while the repo is private (npm audit and OSV-Scanner still run).
+    if: ${{ github.event_name == 'pull_request' && !github.event.repository.private }}
+    steps:
+      - uses: actions/dependency-review-action@a1d282b36b6f3519aa1f3fc636f609c47dddb294 # v5.0.0
+        with:
+          fail-on-severity: moderate

@@ -1,0 +1,23 @@
+# Gitleaks configuration: the default rules plus narrow, documented exceptions.
+title = "obsidx"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated reports (coverage) and the bundle copy the sources."
+paths = ['''^coverage/''', '''^main\.js$''', '''^node_modules/''']
+
+[[allowlists]]
+description = "Internxt's public client constant APP_CRYPTO_SECRET, published in its open-source clients (Go crypto.AppCryptoSecret, CLI .env.template): not a secret."
+condition = "AND"
+paths = ['''^src/internxt/crypto\.ts$''']
+regexTarget = "line"
+regexes = ['''\bconst APP_CRYPTO_SECRET = "''']
+
+[[allowlists]]
+description = "Crypto test vectors derived from the public BIP39 test mnemonic and fixed test passwords."
+condition = "AND"
+paths = ['''^test/(crypto|client)\.test\.ts$''']
+regexTarget = "line"
+regexes = ['''\b(sKey|evpKey|fileKey|passHash|bucketKey): "''']

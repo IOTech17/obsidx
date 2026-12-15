@@ -1,0 +1,7 @@
+main.js
+coverage/
+node_modules/
+package-lock.json
+# Prose docs are not reformatted: Prettier pads Markdown tables to the widest cell, which makes the long
+# French tables of docs/SYNC_DESIGN.md unreadable in plain text and in diffs.
+*.md

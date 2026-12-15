@@ -1,0 +1,117 @@
+# Publishes a GitHub release (what BRAT installs from) when a version tag is pushed.
+# Tags are the bare version, as Obsidian and BRAT require (tag == manifest.json version): 1.2.3, or 1.2.3-beta.1
+# for a pre-release. Create them with `npm version <patch|minor|major>` then `git push --follow-tags`.
+name: Release
+
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+"
+      - "[0-9]+.[0-9]+.[0-9]+-*"
+
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: QA and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tags and history, for the release notes
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false # no cache in a release build (cache poisoning)
+
+      - name: Check that the tag matches manifest.json and package.json
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          manifest=$(node -p 'require("./manifest.json").version')
+          package=$(node -p 'require("./package.json").version')
+          echo "tag=$TAG manifest.json=$manifest package.json=$package"
+          if [ "$TAG" != "$manifest" ] || [ "$TAG" != "$package" ]; then
+            echo "::error::Tag $TAG must equal the manifest.json ($manifest) and package.json ($package) versions."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm ci
+        env:
+          SKIP_INSTALL_SIMPLE_GIT_HOOKS: "1"
+
+      - name: QA (format, lint, typecheck, tests + coverage, build, knip)
+        run: npm run qa
+
+      - name: Build
+        run: npm run build
+
+      - name: Release notes and checksums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir dist
+          cp main.js manifest.json styles.css dist/
+          (cd dist && sha256sum main.js manifest.json styles.css > SHA256SUMS)
+          # Previous tag: any tag for a pre-release, the previous stable one for a stable release.
+          case "$TAG" in
+            *-*) previous=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true) ;;
+            *) previous=$(git describe --tags --abbrev=0 --exclude '*-*' "$TAG^" 2>/dev/null || true) ;;
+          esac
+          {
+            if [ -n "$previous" ]; then
+              echo "## Changes since $previous"
+              range="$previous..$TAG"
+            else
+              echo "## Changes"
+              range="$TAG"
+            fi
+            echo
+            git log --no-merges --format='- %s (%h)' "$range"
+          } > release-notes.md
+          cat release-notes.md
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: |
+            dist/
+            release-notes.md
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release and upload its assets
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          prerelease=""
+          case "$TAG" in *-*) prerelease="--prerelease" ;; esac
+          # $prerelease is unquoted on purpose: empty for a stable release.
+          # shellcheck disable=SC2086
+          gh release create "$TAG" --repo "$REPO" --verify-tag --title "$TAG" \
+            --notes-file release-notes.md $prerelease \
+            dist/main.js dist/manifest.json dist/styles.css dist/SHA256SUMS

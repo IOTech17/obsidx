@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  // Entries come from Knip's plugins: the plugin entry (src/plugin/main.ts) from esbuild.config.mjs, tests and
+  // tool configs from their configs, git hooks from package.json, and scripts/poc.ts and scripts/probe.ts from
+  // the package.json scripts. No `entry` glob: it would make the shared scripts/cli.ts an entry and hide its
+  // unused exports. No production (`!`) marker: src/sync is not wired into the plugin yet, so `--production`
+  // would report it all as unused.
+  "project": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts"]
+}

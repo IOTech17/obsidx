@@ -1,0 +1,6 @@
+// Lets the ESLint project service (and editors) resolve these files with Node
+// types. `npm run typecheck` still checks them through tsconfig.node.json.
+{
+  "extends": "../tsconfig.node.json",
+  "include": ["**/*.ts", "../src/**/*.ts"]
+}

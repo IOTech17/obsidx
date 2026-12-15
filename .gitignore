@@ -1,0 +1,11 @@
+node_modules/
+main.js
+data.json
+.env*
+*.log
+coverage/
+.eslintcache
+platform-tools-latest-linux/
+CLAUDE.local.md
+CLAUDE.md
+.claude/skills/
