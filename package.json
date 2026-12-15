@@ -55,7 +55,7 @@
   "dependencies": {
     "@noble/hashes": "^2.4.0",
     "@scure/bip39": "^2.4.0",
-    "node-diff3": "3.2.1"
+    "node-diff3": "4.0.0"
   },
   "overrides": {
     "eslint-plugin-obsidianmd": {
