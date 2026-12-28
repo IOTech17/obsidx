@@ -64,7 +64,7 @@ SOFTWARE.
 
 ## @noble/hashes
 
-Bundled in `main.js` (hashing (SHA-256, SHA-512, MD5, RIPEMD-160)), version 2.4.0 at the time of writing, MIT License, from https://github.com/paulmillr/noble-hashes:
+Bundled in `main.js` (hashing (SHA-256, SHA-512, MD5, RIPEMD-160)), version 2.5.0 at the time of writing, MIT License, from https://github.com/paulmillr/noble-hashes:
 
 ```text
 The MIT License (MIT)
@@ -91,7 +91,7 @@ THE SOFTWARE.```
 
 ## @scure/bip39
 
-Bundled in `main.js` (BIP39 mnemonic handling), version 2.4.0 at the time of writing, MIT License, from https://github.com/paulmillr/scure-bip39:
+Bundled in `main.js` (BIP39 mnemonic handling), version 2.5.0 at the time of writing, MIT License, from https://github.com/paulmillr/scure-bip39:
 
 ```text
 The MIT License (MIT)
@@ -119,7 +119,7 @@ THE SOFTWARE.
 
 ## node-diff3
 
-Bundled in `main.js` (three-way merge of notes), version 3.2.1 at the time of writing, MIT License, from https://github.com/bhousel/node-diff3:
+Bundled in `main.js` (three-way merge of notes), version 4.0.0 at the time of writing, MIT License, from https://github.com/bhousel/node-diff3:
 
 ```text
 ### The MIT License (MIT)

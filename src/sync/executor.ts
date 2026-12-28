@@ -540,7 +540,7 @@ interface LocalData {
 }
 
 function sameStat(a: LocalStat | null, b: LocalStat | null): boolean {
-	return a !== null && b !== null && a.kind === b.kind && a.mtime === b.mtime && a.size === b.size;
+	return a !== null && a.kind === b?.kind && a.mtime === b.mtime && a.size === b.size;
 }
 
 /** Whether `path` is written through `vault.process` (2a) rather than set aside (2b). */
