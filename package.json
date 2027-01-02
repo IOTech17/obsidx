@@ -1,6 +1,6 @@
 {
   "name": "obsidx",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "Bidirectional sync of an Obsidian vault with Internxt Drive (desktop and mobile).",
   "main": "main.js",
   "type": "module",
